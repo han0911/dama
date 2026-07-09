@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useMemoryStorage } from '../hooks/useMemoryStorage';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useMemoryStorage, type FamilyPersona } from '../hooks/useMemoryStorage';
 import { geminiService } from '../services/gemini';
 import { Send, Trash2, BrainCircuit, Smile } from 'lucide-react';
 
@@ -41,7 +41,7 @@ export const Interview: React.FC = () => {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Get active family personas based on custom settings config + count memories mapped to them
-  const getPersonasWithCounts = (): (DynamicPersona & { original?: any })[] => {
+  const getPersonasWithCounts = useCallback((): (DynamicPersona & { original?: FamilyPersona })[] => {
     const textCorpus = [
       ...memories.map(m => `${m.title} ${m.description || ''}`),
       ...interviews.map(i => `${i.questionText} ${i.responseText || ''}`)
@@ -96,9 +96,9 @@ export const Interview: React.FC = () => {
         original: persona
       };
     });
-  };
+  }, [familyPersonas, interviews, memories]);
 
-  const dynamicPersonas = getPersonasWithCounts().filter(persona => {
+  const dynamicPersonas = useMemo(() => getPersonasWithCounts().filter(persona => {
     if (!currentUserRole) return true;
     
     const userRoleClean = currentUserRole.trim().toLowerCase();
@@ -112,7 +112,7 @@ export const Interview: React.FC = () => {
     if (userRoleClean.includes(personaRelClean) || personaRelClean.includes(userRoleClean)) return false;
     
     return true;
-  });
+  }), [currentUserRole, getPersonasWithCounts]);
 
   // Automatically select the first detected dynamic persona if none is active
   useEffect(() => {
@@ -123,7 +123,7 @@ export const Interview: React.FC = () => {
     } else {
       setActivePersonaId('');
     }
-  }, [familyPersonas]);
+  }, [activePersonaId, dynamicPersonas]);
 
   // Load and save chat history dynamically for the selected persona
   useEffect(() => {
@@ -139,7 +139,7 @@ export const Interview: React.FC = () => {
       const welcome = activePersona?.welcomeMessage || '반갑습니다. 당신의 소중한 사연 속 흔적을 토대로 형성된 대화 파트너입니다.';
       setChatHistory([{ sender: 'family', text: welcome }]);
     }
-  }, [activePersonaId]);
+  }, [activePersonaId, getPersonasWithCounts]);
 
   // Persist chat history on change (skip on initial load)
   const isFirstRender = useRef(true);

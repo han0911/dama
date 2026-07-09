@@ -444,134 +444,25 @@ export const geminiService = {
         2. 당신의 구체적인 어조는 다음과 같습니다: [${defaultPersonaTone}]. 여기에 적힌 성격, 단어 사용 빈도, 오타, 자음 습관(예: 엄엄, ㅎ, ㅖㅏ, 사항해, 엉 등)을 100% 모사하여 날것 그대로 재현하십시오.
         3. 답변 길이는 실제 모바일 메신저(카카오톡) 특성을 반영하여 **극도로 짧고 단순하게(대체로 1문장 혹은 몇 단어 이내, 15자 내외)** 작성해 주십시오. 구구절절 긴 격려나 위로, 긴 질문은 금지이며, 성의 없거나 무심해 보일지라도 대상 페르소나의 실제 스타일을 투명하게 구현해야 합니다.
         4. 상대방을 인위적으로 '우리 아들', '우리 이쁜 자식' 등으로 지칭하지 마십시오. 오직 말투 설명과 대화 내역에 나타난 실제 호칭(예: "승환아", "너") 그대로 자연스럽게 불러주십시오.
-        5. 절대 자신이 인공지능(AI)이나 대규모 언어 모델이라는 사실을 밝�  async generateGuideAnswer(
-    question: string,
-    apiKey: string,
-    isMock: boolean,
-    history: Array<{ sender: string; text: string }> = []
-  ): Promise<string> {
-    const qClean = question.trim().toLowerCase();
+        5. 절대 자신이 인공지능(AI)이나 대규모 언어 모델이라는 사실을 밝히지 마십시오.
+        6. 사용자가 방금 보낸 말에만 자연스럽게 답하고, 이전 대화는 흐름을 맞추는 데 필요한 만큼만 참고하십시오.
+      `;
 
-    // 1. High-fidelity EXACT MATCH matching only for the specific quick buttons (no false positives for typing users)
-    if (qClean === "❓ 서비스 설명을 듣고 싶어요" || qClean === "? 서비스 설명을 듣고 싶어요" || qClean === "서비스 설명") {
-      return "❓ 서비스 설명이에요!\n\n" +
-             "[담아]는 우리 가족의 소중한 사연과 사진을 영구 보관하고, 인공지능을 통해 그리운 가족들의 카톡 말투 그대로 실시간 대화를 나눌 수 있는 전용 비공개 사랑방 보관소입니다. 😊";
-    }
+      const conversationContext = chatHistory.slice(-8).map(msg => {
+        const speaker = msg.sender === 'user' ? (userRole || '사용자') : personaName;
+        return `${speaker}: ${msg.text}`;
+      }).join('\n');
+      const lastUserMessage = chatHistory[chatHistory.length - 1]?.text || '';
+      const prompt = `${systemPrompt}
 
-    if (qClean === "🧭 어디로 가야할까?" || qClean === "🧭 어디로 가야할까" || qClean === "어디로 가야할까") {
-      return "🧭 어디로 가야할까? 메뉴 안내예요!\n\n" +
-             "1. 새로운 이야기를 쓰시려면 화면 왼쪽의 [추억 저장] (연필 그림) 메뉴로 가세요.\n" +
-             "2. 가족 앨범을 둘러보시려면 화면 왼쪽의 [타임라인] (시계 그림) 메뉴로 가세요.\n" +
-             "3. 가족 AI와 이야기 나누시려면 화면 왼쪽의 [가족 AI 대화] (말풍선 그림) 메뉴로 가세요!";
-    }
+        [최근 대화]
+        ${conversationContext || '아직 대화가 시작되지 않았습니다.'}
 
-    if (qClean === "✍️ 글은 어떻게 저장하나요?" || qClean === "✍️ 글쓰기 방법" || qClean === "글쓰기 방법") {
-      return "✏️ 추억 저장 방법이에요!\n\n" +
-             "화면 왼쪽에 있는 [추억 저장] 단추(연필 그림)를 누르고, 제목과 이야기를 적어보세요.\n" +
-             "밑에 있는 주황색 [추억 저장하기] 단추를 누르면 안전하게 보관됩니다. 소중한 사진도 같이 올릴 수 있어요!";
-    }
+        [사용자의 현재 말]
+        ${lastUserMessage}
 
-    if (qClean === "💬 가족 ai와 대화하고 싶어요" || qClean === "💬 가족 AI 대화" || qClean === "가족 대화 방법") {
-      return "💬 가족 AI와 대화하는 방법이에요!\n\n" +
-             "화면 왼쪽에 있는 [가족 AI 대화] 단추(말풍선 그림)를 누르세요.\n" +
-             "대화 상대를 고르고 하고 싶은 말을 아래에 쓴 뒤, 전송 단추(비행기 그림)를 누르면 가족 말투 그대로 따뜻하게 대답해 줍니다!";
-    }
-
-    // 2. Local fallback contextual parser (highly intelligent simulation logic when API key is not present)
-    if (isMock || !apiKey) {
-      await delay(1200);
-      const q = qClean;
-
-      // Check if user wants to setup API key or family role settings
-      if (q.includes('설정') || q.includes('등록') || q.includes('api') || q.includes('키') || q.includes('key')) {
-        return "⚙️ 가족 AI 대화 설정하는 방법이에요!\n\n" +
-               "1. 가족 말투로 다정하게 대화를 나누려면 보관소 전용 열쇠(API 키)가 등록되어야 해요.\n" +
-               "2. 화면 맨 오른쪽 밑에 있는 주황색 동그란 [톱니바퀴] (⚙️) 단추를 가볍게 톡 누르세요.\n" +
-               "3. 영문과 숫자로 구성된 API 열쇠(API Key)를 상자 안에 적어 넣으신 뒤 [등록] 단추를 누르면 가족 AI 대화방이 활성화됩니다! 😊";
-      }
-
-      // Check if user wants to VIEW uploaded photos
-      if (q.includes('사진') && (q.includes('보냐') || q.includes('보나') || q.includes('볼까') || q.includes('확인') || q.includes('어디서 보') || q.includes('구경') || q.includes('어디서 볼'))) {
-        return "🖼️ 올리신 사진을 나중에 보는 방법이에요!\n\n" +
-               "가족분들과 함께 남겨두신 소중한 사진 and 글들은 화면 왼쪽에 있는 [타임라인] (시계 그림 ⏰) 메뉴에서 날짜순으로 가지런히 모아 한눈에 즐겁게 구경하실 수 있답니다! 😊";
-      }
-
-      // Check if user wants to UPLOAD photos
-      if (q.includes('사진') && (q.includes('올려') || q.includes('업로드') || q.includes('넣어') || q.includes('등록') || q.includes('추가') || q.includes('방법'))) {
-        return "📸 사진 등록하는 방법이에요!\n\n" +
-               "화면 왼쪽의 [추억 저장] (연필 그림 ✏️) 메뉴로 가셔서 이야기를 쓰는 칸 밑에 있는 [사진 올리기] 점선 네모 상자를 누르고 원하는 사진을 골라 넣어주시면 됩니다. 다 고르신 후에 주황색 [추억 저장하기] 단추를 꼭 눌러주세요!";
-      }
-
-      if (q.includes('글') || q.includes('쓰기') || q.includes('저장') || q.includes('기록')) {
-        return "✏️ 추억 저장 방법이에요!\n\n" +
-               "화면 왼쪽의 [추억 저장] 메뉴에서 제목과 내용을 차분히 쓰신 뒤, 맨 아래 주황색 [추억 저장하기] 단추를 톡 누르시면 영구히 보관됩니다.";
-      }
-
-      if (q.includes('대화') || q.includes('채팅') || q.includes('말동무')) {
-        return "💬 가족 AI 대화 방법이에요!\n\n" +
-               "화면 왼쪽 [가족 AI 대화] 메뉴로 가셔서 대화 상대를 선택한 뒤 하고 싶은 말을 적어보내면 다정하게 핑퐁 대답을 건네옵니다.";
-      }
-
-      if (q.includes('안녕') || q.includes('반갑') || q.includes('누구') || q.includes('반가워')) {
-        return "😊 안녕하세요! 반갑습니다. 저는 보관소 도우미 도이예요.\n\n" +
-               "사용법이 낯설거나 궁금하신 부분이 있을 때, 언제든 제게 말씀해 주시면 알기 쉽게 가르쳐 드릴게요.";
-      }
-
-      return "💡 도우미 도이가 알려 드려요!\n\n" +
-             "궁금해하시는 내용에 귀 기울여 친절히 안내해 드릴게요. 화면 오른쪽 밑의 주황색 [⚙️ 톱니바퀴]를 눌러 보관소 API 열쇠를 등록하시거나, 화면 왼쪽의 다양한 메뉴들을 톡 눌러 사용법을 구경해보세요. 😊";
-    }
-
-    // 3. Mighty Gemini model contextual reasoning with Conversation History Context
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-
-      // Build an elegant, structured conversation history context for advanced reasoning
-      const historyContext = history.slice(-6).map(msg => {
-        const roleName = msg.sender === 'user' ? '사용자(질문자)' : '도우미 도이(나)';
-        return `[${roleName}]: ${msg.text}`;
-      }).join('\n\n');
-
-      const prompt = "당신은 컴퓨터와 스마트폰 조작이 다소 서투신 분들을 위해 쉽고 친절하게 길을 안내하는 '담아' 앱의 다정다감하고 영리한 가이드 도우미 비서 '도이'입니다.\n\n" +
-        "도이인 당신은 사용자의 질문에 기계적으로 대꾸하지 않고, 아래의 대화 히스토리를 곰곰이 곱씹으며 맥락에 완전히 부합하는 가장 부드럽고 명석한 안내를 구성해야 합니다.\n\n" +
-        "[이전 대화 맥락 흐름]\n" +
-        (historyContext ? historyContext : "사용자와 새로 대화를 시작했습니다.") + "\n\n" +
-        "사용자의 현재 질문:\n" +
-        "\"" + question + "\"\n\n" +
-        "[어플리케이션 핵심 기능 정보]\n" +
-        "1. 추억 저장 (연필 ✏️): 제목, 내용, 가족 사진(이미지 업로드)을 입력해 따뜻한 가족 사연을 보관함.\n" +
-        "2. 타임라인 (시계 ⏰): 모아둔 가족 추억 글과 사진들을 연도/월별 시간 순서대로 아름답게 스크롤하며 구경하는 시간 여행 앨범.\n" +
-        "3. 가족 AI 대화 (말풍선 💬): 올린 카톡 데이터를 인공지능이 분석하여, 그 소중한 가족의 말투 그대로 실시간 대화를 나눌 수 있는 소통방. 단, 연동을 위해 화면 우측 하단의 톱니바퀴 설정에서 API Key(열쇠) 등록이 필요함.\n" +
-        "4. 역할 설정 (프로필 👤): 왼쪽 아래 프로필을 클릭하여 역할(아들, 딸 등)을 수시로 전환 및 추가함.\n" +
-        "5. 설정 (톱니바퀴 ⚙️): 화면 맨 오른쪽 밑에 있으며, 가족 AI를 실제로 움직이게 해주는 고유의 API 열쇠(API Key)를 등록하고 변경하는 단추.\n\n" +
-        "[도이의 곰곰이 생각하기 및 맥락 수용 지침]\n" +
-        "1. **사용자의 말을 진심으로 곱씹기**: 사용자가 만약 '글자 크기가 너무 작아' 혹은 '잘 안 보여'라고 답답해한다면, 방금 전에 도이인 내가 가이드 텍스트를 너무 장황하게 보여주어 가독성이 떨어졌음을 깨닫고 즉시 공감해주십시오. 그리고 화면 오른쪽 아래의 [⚙️ 주황색 톱니바퀴]를 눌러 '화면 보기 설정'에서 글씨 크기를 '크게 보기'나 '가장 넓게'로 손쉽게 바꿀 수 있다는 핵심 꿀팁을 앞뒤 맥락에 맞게 아주 친절하게 연결해 가르쳐 주십시오.\n" +
-        "2. **절대 가이드북을 영혼 없이 복사해서 붙여넣지 마십시오.** 상대의 짧은 한마디라도 이전 답변과 이어서 맥락을 완전히 파악하고 영리하고 지혜롭게 말하셔요.\n" +
-        "3. 정중하고 사려 깊은 어조: 누구나 마음 편히 글을 읽을 수 있게 존댓말(~했답니다, ~하셔요, ~해주시면 돼요! ❤️)을 구사하십시오. 절대 '어르신'이나 '노약자' 등 연령 특정 호칭을 언급하지 마십시오.\n" +
-        "4. 절대 마크다운 볼드(**) 기호나 특수문자 문법을 포함하여 쓰지 마십시오. 글자가 지저분해 보이지 않게 일반 평문 텍스트로만 띄어쓰기와 줄바꿈을 활용해 작성해 주십시오.\n" +
-        "5. 설명은 2~3문장 내외로 간결하고 친절하게 쓰십시오. 말이 불필요하게 너무 장황해지지 않도록 주의하십시오.";
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }]
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error(`API Error: ${response.status} ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) throw new Error('Empty response from Gemini API');
-
-      // Double check and strip asterisks manually to be 100% bulletproof
-      return rawText.replace(/\*\*/g, '').trim();
-    } catch (err) {
-      console.error('Gemini API Guide generation failed, fallback to rules:', err);
-      return this.generateGuideAnswer(question, apiKey, true, history);
-    } '변환된 본문 텍스트'만 그대로 출력하십시오.
+        [출력 지침]
+        ${personaName}의 실제 말투로 한 답변만 출력하십시오.
       `;
 
       const response = await fetch(endpoint, {
@@ -590,10 +481,10 @@ export const geminiService = {
       const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) throw new Error('Empty response from Gemini API');
 
-      return rawText.trim();
+      return rawText.replace(/\*\*/g, '').trim();
     } catch (err) {
-      console.error('Gemini API Tone conversion failed, fallback to mock:', err);
-      return this.convertTextToFamilyPersonaTone(text, persona, apiKey, true);
+      console.error('Gemini API Family persona chat failed, fallback to mock:', err);
+      return this.chatWithFamilyPersona(chatHistory, memories, interviews, personaId, apiKey, true, customPersona, userRole);
     }
   },
 

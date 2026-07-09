@@ -127,7 +127,7 @@ export const storageService = {
         parsed.geminiApiKey = envKey;
       }
       return parsed;
-    } catch (e) {
+    } catch {
       const initialSettings: AppSettings = {
         geminiApiKey: envKey,
         isMockMode: !envKey,

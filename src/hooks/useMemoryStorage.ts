@@ -221,7 +221,7 @@ export const useMemoryStorage = () => {
             email: parsed.email,
             isSimulated: true,
           });
-        } catch (e) {
+        } catch {
           setCurrentUser(null);
         }
       } else {
@@ -266,10 +266,6 @@ export const useMemoryStorage = () => {
 
   // Sync Memories, Interviews, Documentary depending on active session state
   useEffect(() => {
-    if (loading && !currentUser) {
-      // Loading auth state initially
-    }
-
     setLoading(true);
 
     if (!currentUser) {
